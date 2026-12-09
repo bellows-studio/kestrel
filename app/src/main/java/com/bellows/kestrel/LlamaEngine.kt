@@ -151,6 +151,7 @@ object LlamaEngine {
         private set
 
     private val visionExec = Executors.newSingleThreadExecutor()
+    private val startExec = Executors.newSingleThreadExecutor()
 
     fun extractText(imagePath: String, onStatus: (String) -> Unit): String {
         val vPath = visionPath
@@ -221,7 +222,17 @@ object LlamaEngine {
             check(state == State.READY) { message }
             switchChat(chatId)
 
-            val n = LlamaBridge.generateStart(ctx, prompt, maxTokens, temperature, 0.95f, 40)
+            // Prefill under a watchdog: a giant pasted file (or a thermally throttled phone) can
+            // sit in the native decode for many minutes, silently blocking every later message.
+            val startJob = startExec.submit(java.util.concurrent.Callable {
+                LlamaBridge.generateStart(ctx, prompt, maxTokens, temperature, 0.95f, 40)
+            })
+            val n = try {
+                startJob.get(90, TimeUnit.SECONDS)
+            } catch (te: TimeoutException) {
+                LlamaBridge.generateAbort(ctx)
+                throw IllegalStateException("The model took too long to start reading your message (very long message or a busy phone). Try a shorter message or a new chat.")
+            }
             check(n >= 0) { "The prompt could not be processed (code $n). It may be longer than the context." }
 
             val maxGen = minOf(maxTokens, N_CTX - n - 1)
