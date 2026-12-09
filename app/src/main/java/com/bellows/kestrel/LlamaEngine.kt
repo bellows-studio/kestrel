@@ -2,6 +2,9 @@ package com.bellows.kestrel
 
 import android.content.Context
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Owns the loaded model and context. One generation at a time (guarded by [lock]).
@@ -142,38 +145,61 @@ object LlamaEngine {
      * restored from disk by the next generate(), so history is not re-processed.
      * Call from the worker thread. Throws on failure (the Coder is always reloaded first).
      */
+    /** True while the vision model is reading an image. Chat requests fail fast instead of queueing. */
+    @Volatile
+    var visionBusy = false
+        private set
+
+    private val visionExec = Executors.newSingleThreadExecutor()
+
     fun extractText(imagePath: String, onStatus: (String) -> Unit): String {
         val vPath = visionPath
         val pPath = mmprojPath
         check(vPath != null && pPath != null) { "No vision model is set up." }
-        return synchronized(lock) {
-            check(state == State.READY) { message }
-            if (SWAP_MODELS) {
-                saveActive()
-                releaseCoder()
-                activeChat = -1L
+        check(!visionBusy) { "Vision is already reading an image - try again in a moment." }
+        visionBusy = true
+        try {
+            synchronized(lock) {
+                check(state == State.READY) { message }
+                if (SWAP_MODELS) {
+                    saveActive()
+                    releaseCoder()
+                    activeChat = -1L
+                }
             }
+            // The reader runs off the engine lock with a watchdog: a stuck or pathological image
+            // must never wedge the whole server (text chat used to block behind it forever).
+            val job = visionExec.submit(java.util.concurrent.Callable {
+                LlamaBridge.visionExtract(
+                    vPath, pPath, imagePath, VISION_PROMPT, VISION_N_CTX, VISION_MAX_TOKENS, threads
+                )
+            })
             var text = ""
             var failure: Throwable? = null
             try {
-                text = LlamaBridge.visionExtract(
-                    vPath, pPath, imagePath, VISION_PROMPT, VISION_N_CTX, VISION_MAX_TOKENS, threads
-                )
+                text = job.get(120, TimeUnit.SECONDS)
+            } catch (te: TimeoutException) {
+                LlamaBridge.visionAbort()
+                failure = IllegalStateException("Reading the image took too long and was stopped. Try a smaller picture.")
             } catch (t: Throwable) {
                 failure = t
             }
-            onStatus("\u2699\uFE0F Unloading Vision & Loading Coder...\n")
-            if (ctx == 0L) {
-                try {
-                    loadCoder()
-                } catch (t: Throwable) {
-                    state = State.ERROR
-                    message = t.message ?: t.javaClass.simpleName
-                    throw t
+            onStatus("⚙️ Unloading Vision & Loading Coder...\n")
+            synchronized(lock) {
+                if (ctx == 0L) {
+                    try {
+                        loadCoder()
+                    } catch (t: Throwable) {
+                        state = State.ERROR
+                        message = t.message ?: t.javaClass.simpleName
+                        throw t
+                    }
                 }
             }
             failure?.let { throw it }
-            text.trim()
+            return text.trim()
+        } finally {
+            visionBusy = false
         }
     }
 
@@ -190,6 +216,7 @@ object LlamaEngine {
         temperature: Float,
         onText: (String) -> Boolean
     ): Boolean {
+        check(!visionBusy) { "Vision is reading an image - try again in a moment." }
         return synchronized(lock) {
             check(state == State.READY) { message }
             switchChat(chatId)
