@@ -42,6 +42,17 @@ Low-RAM phones, instant replies — the tiny Qwen coder family:
 | Text (fast) | [`bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF`](https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF) | 1.5B | Best speed/quality trade-off on tight hardware |
 | Text (fast chat) | [`bartowski/Qwen_Qwen3-0.6B-GGUF`](https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF) | 0.6B | Tiny Qwen3, thinking mode optional |
 
+### Sample tiny vision setup
+
+The lightest vision combo that still reads photos well — runs on a modest phone (tested on a Helio G81, CPU-only). Import **both** files from [`ggml-org/SmolVLM-500M-Instruct-GGUF`](https://huggingface.co/ggml-org/SmolVLM-500M-Instruct-GGUF):
+
+| Slot | File | Size |
+|------|------|------|
+| Text (vision chat) | `SmolVLM-500M-Instruct-Q8_0.gguf` | 417 MB |
+| Vision (projector) | `mmproj-SmolVLM-500M-Instruct-Q8_0.gguf` | 104 MB |
+
+Even lighter: the same family's [SmolVLM-256M](https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF) answers instantly (167 MB + 99 MB projector) but is noticeably dimmer. The projector must come from the same repo as the text model — a projector only speaks its own model's language.
+
 ## Build
 
 Native libraries (llama.cpp + JNI glue) are built by GitHub Actions:
