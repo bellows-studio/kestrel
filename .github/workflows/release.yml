@@ -3,6 +3,12 @@
 # Kestrel-<version>-arm64.apk, lib-complete and signed with the release keystore
 # (required so the in-app updater can install updates over existing installs).
 #
+# Baseline native build: single libggml-cpu (armv8-a baseline, universal across arm64 phones).
+# The GGML_BACKEND_DL + GGML_CPU_ALL_VARIANTS combination does not build on this tree
+# (dangling 'ggml-cpu' make target), and the Vulkan lib can only be dl-open'ed in DL builds —
+# both are deliberately out for the first green pipeline; reintroduce with a dedicated workflow
+# once the baseline release is proven.
+#
 # Run: Actions -> "Release" -> Run workflow -> version tag (e.g. v1.1.1)
 name: Release
 
@@ -15,14 +21,9 @@ on:
       llama_ref:
         description: llama.cpp tag or branch to build
         default: b9878
-      build_gpu:
-        description: "Also build the Vulkan GPU backend (untick if the GPU build fails, you still get CPU libs + APK)"
-        type: boolean
-        default: true
 
 env:
   LLAMA_REF: ${{ inputs.llama_ref || 'b9878' }}
-  BUILD_GPU: ${{ inputs.build_gpu == false && 'false' || 'true' }}
   TAG: ${{ inputs.tag }}
 
 jobs:
@@ -54,35 +55,11 @@ jobs:
       - name: Get llama.cpp
         run: git clone --depth 1 --branch "$LLAMA_REF" https://github.com/ggml-org/llama.cpp llama.cpp
 
-      - name: Get Vulkan headers (GPU backend only)
-        if: ${{ env.BUILD_GPU == 'true' }}
-        run: git clone --depth 1 --branch main https://github.com/KhronosGroup/Vulkan-Headers Vulkan-Headers
-
       - name: Build native libs for arm64-v8a
         run: |
           set -eu
           NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
-          SYSROOT="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
           echo "NDK: $NDK"
-
-          # Host compiler settings for the small Vulkan shader generator that runs on this runner.
-          cat > host-toolchain.cmake <<'HOST_EOF'
-          set(CMAKE_SYSTEM_NAME Linux)
-          set(CMAKE_SYSTEM_PROCESSOR x86_64)
-          set(CMAKE_C_COMPILER gcc)
-          set(CMAKE_CXX_COMPILER g++)
-          HOST_EOF
-
-          GPU_FLAGS=""
-          if [ "$BUILD_GPU" = "true" ]; then
-            GLSLC="$NDK/shader-tools/linux-x86_64/glslc"
-            if [ ! -x "$GLSLC" ]; then
-              sudo apt-get update && sudo apt-get install -y glslc
-              GLSLC="$(command -v glslc)"
-            fi
-            echo "glslc: $GLSLC"
-            GPU_FLAGS="-DGGML_VULKAN=ON -DVulkan_INCLUDE_DIR=$PWD/Vulkan-Headers/include -DVulkan_LIBRARY=$SYSROOT/usr/lib/aarch64-linux-android/28/libvulkan.so -DVulkan_GLSLC_EXECUTABLE=$GLSLC -DGGML_VULKAN_SHADERS_GEN_TOOLCHAIN=$PWD/host-toolchain.cmake"
-          fi
 
           cmake -S native-build/src -B build \
             -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
@@ -90,8 +67,6 @@ jobs:
             -DANDROID_PLATFORM=android-28 \
             -DCMAKE_BUILD_TYPE=Release \
             -DLLAMA_DIR="$PWD/llama.cpp" \
-            -DGGML_BACKEND_DL=ON \
-            -DGGML_CPU_ALL_VARIANTS=ON \
             -DGGML_NATIVE=OFF \
             -DGGML_OPENMP=OFF \
             -DGGML_LLAMAFILE=OFF \
@@ -102,10 +77,8 @@ jobs:
             -DLLAMA_BUILD_TESTS=OFF \
             -DLLAMA_BUILD_EXAMPLES=OFF \
             -DLLAMA_BUILD_TOOLS=OFF \
-            -DLLAMA_BUILD_SERVER=OFF \
-            $GPU_FLAGS
+            -DLLAMA_BUILD_SERVER=OFF
 
-          # Build every target: llama, ggml, all CPU plugin variants, mtmd, the JNI glue.
           cmake --build build --config Release -j "$(nproc)"
 
       - name: Put the libs into the project and check them
@@ -116,21 +89,12 @@ jobs:
           DEST="app/src/main/jniLibs/arm64-v8a"
           mkdir -p "$DEST"
           find build -name '*.so' \( -name 'libllama*' -o -name 'libggml*' -o -name 'libmtmd*' -o -name 'libkestrel_jni*' \) -exec cp -v {} "$DEST/" \;
-          # The GPU backend gets a name ggml does not scan for, so the app loads it only on request.
-          if [ -f "$DEST/libggml-vulkan.so" ]; then mv "$DEST/libggml-vulkan.so" "$DEST/libkestrel_gpu.so"; fi
           "$BIN/llvm-strip" --strip-unneeded "$DEST"/*.so
           ls -l "$DEST"
 
-          CPU_COUNT=$(ls "$DEST"/libggml-cpu-*.so 2>/dev/null | wc -l)
-          echo "CPU variants built: $CPU_COUNT"
-          if [ "$CPU_COUNT" -lt 2 ]; then
-            echo "::error::Fewer than 2 CPU variants were built, so the library would not adapt to the phone."
-            exit 1
-          fi
-          if [ "$BUILD_GPU" = "true" ] && [ ! -f "$DEST/libkestrel_gpu.so" ]; then
-            echo "::error::The Vulkan GPU library was not produced. Run again with the GPU box unticked to get the CPU build."
-            exit 1
-          fi
+          for f in libggml-base.so libggml-cpu.so libggml.so libllama.so libmtmd.so libkestrel_jni.so; do
+            test -f "$DEST/$f" || { echo "::error::Missing $f"; exit 1; }
+          done
           COUNT=$("$BIN/llvm-nm" -D --defined-only "$DEST/libkestrel_jni.so" | grep -c 'Java_com_bellows_kestrel_LlamaBridge_')
           echo "JNI symbols exported: $COUNT (expected 14)"
           test "$COUNT" -eq 14
@@ -154,6 +118,7 @@ jobs:
           test -n "$APK" || { echo "::error::No Kestrel-*-arm64.apk produced."; exit 1; }
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libllama.so' || { echo "::error::APK is missing native libs."; exit 1; }
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libkestrel_jni.so' || { echo "::error::APK is missing the JNI glue."; exit 1; }
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" | head -n 4
 
       - name: Publish to the GitHub release
         env:
@@ -163,4 +128,5 @@ jobs:
           APK=$(ls app/build/outputs/apk/release/Kestrel-*-arm64.apk | head -n 1)
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes
           gh release upload "$TAG" "$APK" --clobber
+          gh release edit "$TAG" --draft=false || true
           echo "Published $APK to release $TAG"
