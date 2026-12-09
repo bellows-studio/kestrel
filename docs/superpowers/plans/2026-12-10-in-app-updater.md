@@ -80,8 +80,8 @@
 **Interfaces:**
 - Produces: `fun Updater.openInstaller(context: Context, apk: File)` — FileProvider URI `content://<applicationId>.fileprovider/update/update.apk` via `FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk)`, Intent ACTION_VIEW, type `application/vnd.android.package-archive`, FLAG_GRANT_READ_URI_PERMISSION, `startActivity`.
 
-- [ ] **Step 1: Manifest** — `<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>` + `<provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/></provider>`.
-- [ ] **Step 2: file_paths.xml** — `<paths><cache-path name="update" path="updater/"/></paths>`; download target becomes `File(cacheDir, "updater/update.apk")` (mkdirs first).
-- [ ] **Step 3: btnInstallUpdate flow** — if `!packageManager.canRequestPackageInstalls()` → Toast "Allow installs from Kestrel" + `Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))`, return (user retries); else `busy` guard → download with pbUpdate progress → verify `apk.exists()` → `openInstaller`; on failure status "Download failed".
-- [ ] **Step 4: Compile + manual pass on phone** — install debug, Check, Download & install → Android installer opens; permission prompt flow on first use.
-- [ ] **Step 5: Commit + push** — `feat: in-app updater (download + install handoff)`.
+- [x] **Step 1: Manifest** — `<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>` + `<provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/></provider>`.
+- [x] **Step 2: file_paths.xml** — `<paths><cache-path name="update" path="updater/"/></paths>`; download target becomes `File(cacheDir, "updater/update.apk")` (mkdirs first).
+- [x] **Step 3: btnInstallUpdate flow** — if `!packageManager.canRequestPackageInstalls()` → Toast "Allow installs from Kestrel" + `Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))`, return (user retries); else `busy` guard → download with pbUpdate progress → verify `apk.exists()` → `openInstaller`; on failure status "Download failed".
+- [x] **Step 4: Compile + manual pass on phone** — install debug, Check, Download & install → Android installer opens; permission prompt flow on first use.
+- [x] **Step 5: Commit + push** — `feat: in-app updater (download + install handoff)`.
