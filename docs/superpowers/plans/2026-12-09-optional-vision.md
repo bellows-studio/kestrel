@@ -30,8 +30,8 @@
 ### Task 1: Engine + Service accept nullable vision paths
 
 **Files:**
-- Modify: `app/src/main/java/com/darksh3ep/kestrel/LlamaEngine.kt:54-71` (load signature + validation), `LlamaEngine.kt:91` (ready message)
-- Modify: `app/src/main/java/com/darksh3ep/kestrel/KestrelService.kt:85-93`
+- Modify: `app/src/main/java/com/bellows/kestrel/LlamaEngine.kt:54-71` (load signature + validation), `LlamaEngine.kt:91` (ready message)
+- Modify: `app/src/main/java/com/bellows/kestrel/KestrelService.kt:85-93`
 
 **Interfaces:**
 - Produces: `LlamaEngine.load(context: Context, textPath: String, visionPath: String?, mmprojPath: String?, useGpu: Boolean)` — vision params now nullable; `visionPath`/`mmprojPath` private fields become `String?` (already are).
@@ -62,7 +62,7 @@ Expected: BUILD SUCCESSFUL
 ### Task 2: Activity gate + labels
 
 **Files:**
-- Modify: `app/src/main/java/com/darksh3ep/kestrel/MainActivity.kt:142-148` (tryStart), `MainActivity.kt:178-179` (refresh labels)
+- Modify: `app/src/main/java/com/bellows/kestrel/MainActivity.kt:142-148` (tryStart), `MainActivity.kt:178-179` (refresh labels)
 
 **Interfaces:**
 - Consumes: `Slot` enum unchanged; `slotFile(slot)` unchanged.
@@ -84,7 +84,7 @@ Expected: BUILD SUCCESSFUL
 ### Task 3: Server — status flag + image guard
 
 **Files:**
-- Modify: `app/src/main/java/com/darksh3ep/kestrel/KestrelServer.kt:87-95` (status), `KestrelServer.kt:~211-214` (chat guard)
+- Modify: `app/src/main/java/com/bellows/kestrel/KestrelServer.kt:87-95` (status), `KestrelServer.kt:~211-214` (chat guard)
 
 **Interfaces:**
 - Consumes: `prefs` (already a field), `Status.BAD_REQUEST`, `err(...)`.
