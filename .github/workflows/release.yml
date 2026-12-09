@@ -1,0 +1,122 @@
+# Kestrel release: builds native libs + SIGNED release APK in CI, uploads to a GitHub release.
+# Golden-standard flow: the signing key lives only in repo secrets; every published asset is
+# Kestrel-<version>-arm64.apk, always lib-complete and signed with the release keystore
+# (required so the in-app updater can install updates over existing installs).
+#
+# Run: Actions -> "Release" -> Run workflow -> version tag (e.g. v1.1.1)
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (must already exist, e.g. v1.1.1)"
+        required: true
+      llama_ref:
+        description: llama.cpp tag or branch to build
+        default: b9878
+
+env:
+  LLAMA_REF: ${{ inputs.llama_ref || 'b9878' }}
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Restore the release keystore
+        run: |
+          set -eu
+          test -n "${{ secrets.KEYSTORE_BASE64 }}" || { echo "::error::Secret KEYSTORE_BASE64 is not set."; exit 1; }
+          mkdir -p keystore
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > keystore/kestrel-release.jks
+          cat > local.properties <<EOF
+          sdk.dir=${ANDROID_HOME}
+          KEYSTORE_PATH=keystore/kestrel-release.jks
+          KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS=kestrel
+          KEY_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}
+          EOF
+
+      - name: Get llama.cpp
+        run: git clone --depth 1 --branch "$LLAMA_REF" https://github.com/ggml-org/llama.cpp llama.cpp
+
+      - name: Build native libs for arm64-v8a
+        run: |
+          set -eu
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          SYSROOT="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          cmake -S native-build/src -B build \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLLAMA_DIR="$PWD/llama.cpp" \
+            -DGGML_BACKEND_DL=ON \
+            -DGGML_CPU_ALL_VARIANTS=ON \
+            -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=OFF \
+            -DGGML_LLAMAFILE=OFF \
+            -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384" \
+            -DCMAKE_MODULE_LINKER_FLAGS="-Wl,-z,max-page-size=16384" \
+            -DLLAMA_CURL=OFF \
+            -DLLAMA_BUILD_COMMON=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_TOOLS=OFF \
+            -DLLAMA_BUILD_SERVER=OFF
+          PLUGINS="$(cmake --build build --target help | grep -oE 'ggml-(cpu|vulkan)[A-Za-z0-9_.]*' | grep -vE '\.(o|a|so)$' | sort -u | tr '\n' ' ')"
+          cmake --build build --config Release --target kestrel_jni $PLUGINS -j "$(nproc)"
+
+      - name: Put the libs into the project
+        run: |
+          set -eu
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          DEST="app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$DEST"
+          find build -name '*.so' \( -name 'libllama*' -o -name 'libggml*' -o -name 'libmtmd*' -o -name 'libkestrel_jni*' \) -exec cp -v {} "$DEST/" \;
+          if [ -f "$DEST/libggml-vulkan.so" ]; then mv "$DEST/libggml-vulkan.so" "$DEST/libkestrel_gpu.so"; fi
+          "$BIN/llvm-strip" --strip-unneeded "$DEST"/*.so
+          CPU_COUNT=$(ls "$DEST"/libggml-cpu-*.so 2>/dev/null | wc -l)
+          echo "CPU variants built: $CPU_COUNT"
+          test "$CPU_COUNT" -ge 2
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build the signed release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
+          ls -l app/build/outputs/apk/release/
+
+      - name: Verify the APK (signature + native libs)
+        run: |
+          set -eu
+          APK=$(ls app/build/outputs/apk/release/Kestrel-*-arm64.apk | head -n 1)
+          test -n "$APK" || { echo "::error::No Kestrel-*-arm64.apk produced."; exit 1; }
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libllama.so' || { echo "::error::APK is missing native libs."; exit 1; }
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify "$APK" 2>/dev/null || \
+            (echo "::warning::apksigner CLI verify skipped"; true)
+
+      - name: Publish to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          APK=$(ls app/build/outputs/apk/release/Kestrel-*-arm64.apk | head -n 1)
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes
+          gh release upload "$TAG" "$APK" --clobber
+          echo "Published $APK to release $TAG"

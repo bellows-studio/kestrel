@@ -17,6 +17,9 @@ local.properties
 # Native libs are produced by the CI build (see native-build/build-native.yml)
 app/src/main/jniLibs/arm64-v8a/*.so
 
+# Release signing key — NEVER commit (losing it means installed apps can't update in place)
+keystore/
+
 # Logs / OS
 *.log
 .DS_Store

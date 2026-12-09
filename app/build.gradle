@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
+// Signing credentials come from local.properties (gitignored). See AGENTS.md release checklist.
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('local.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
     namespace 'com.bellows.kestrel'
     compileSdk 33
@@ -18,6 +25,30 @@ android {
         }
     }
 
+    // Debug builds: Kestrel-<version>-debug.apk. Release is renamed below to
+    // Kestrel-<version>-arm64.apk (the GitHub release asset convention).
+    base {
+        archivesName = "Kestrel-${defaultConfig.versionName}"
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreProps['KEYSTORE_PATH']) {
+                storeFile rootProject.file(keystoreProps['KEYSTORE_PATH'])
+                storePassword keystoreProps['KEYSTORE_PASSWORD']
+                keyAlias keystoreProps['KEY_ALIAS']
+                keyPassword keystoreProps['KEY_PASSWORD']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
@@ -26,6 +57,14 @@ android {
         jniLibs {
             // Extract .so files to disk so libllama.so can resolve libggml*.so next to it.
             useLegacyPackaging = true
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType('release')) { variant ->
+        variant.outputs.each { output ->
+            output.outputFileName.set("Kestrel-${project.android.defaultConfig.versionName}-arm64.apk")
         }
     }
 }
