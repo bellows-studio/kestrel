@@ -54,7 +54,12 @@ class KestrelService : Service() {
         url = "http://${NetUtil.localIp() ?: "0.0.0.0"}:$PORT"
         val notification = buildNotification(url)
         if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            try {
+                startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } catch (e: Exception) {
+                // A missing or rejected foreground-service type must never take the app down.
+                startForeground(NOTIF_ID, notification)
+            }
         } else {
             startForeground(NOTIF_ID, notification)
         }
