@@ -1,4 +1,6 @@
-# Kestrel 🪁
+<img src=".github/assets/icon.png" width="72" height="72" align="right" alt="Kestrel app icon"/>
+
+# Kestrel
 
 Local-first AI chat for Android. Everything runs **on your phone** — a GGUF model via [llama.cpp](https://github.com/ggml-org/llama.cpp) through a JNI bridge, a built-in web-UI server, and a long-term memory store. No cloud, no accounts, no telemetry.
 
@@ -28,6 +30,16 @@ Notes:
 - Only the **text** model is required — vision model and projector are optional (ADR-0002 in `docs/adr/`).
 - Vision needs **both** the vision GGUF and its **mmproj** projector file, and the server must be (re)started after import.
 - Quantise down if RAM-tight: `Q4_K_M` ≈ quality/speed sweet spot.
+
+### Smallest & fastest
+
+Low-RAM phones, instant replies — the tiny Qwen coder family:
+
+| Slot | Suggested model | Size | Notes |
+|------|----------------|------|-------|
+| Text (smallest) | [`bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF`](https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF) | 0.5B | Snappy code-flavoured chat |
+| Text (fast) | [`bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF`](https://huggingface.co/bartowski/Qwen2.5-Coder-1.5B-Instruct-GGUF) | 1.5B | Best speed/quality trade-off on tight hardware |
+| Text (fast chat) | [`bartowski/Qwen_Qwen3-0.6B-GGUF`](https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF) | 0.6B | Tiny Qwen3, thinking mode optional |
 
 ## Build
 
