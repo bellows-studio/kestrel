@@ -36,12 +36,12 @@
 **Interfaces:**
 - Produces: `data class UpdateInfo(val version: String, val notes: String, val apkUrl: String, val apkSizeBytes: Long)`; `object Updater { fun isNewer(remote: String, current: String): Boolean; fun parseLatest(json: String): UpdateInfo?; fun checkForUpdate(currentVersion: String): UpdateInfo? }` (checkForUpdate does the HTTP GET; added fully in Task 2).
 
-- [ ] **Step 1: Add test deps** — in `dependencies {}`: `testImplementation 'junit:junit:4.13.2'` and `testImplementation 'org.json:json:20240303'`.
-- [ ] **Step 2: Write failing tests** in `UpdaterTest.kt`: `isNewer("v1.1.2","1.1.1")` true; `isNewer("1.1.1","v1.1.1")` false; `isNewer("v1.10","1.9")` true; `isNewer("1.1.1","1.1.1.0")` false; `parseLatest` with a JSON sample (tag_name `v1.1.2`, body "notes", assets: `Kestrel-1.1.2-arm64.apk` 10 bytes + `README.md`) returns version "1.1.2", notes "notes", the APK url, 10; `parseLatest` with no `.apk` asset returns null; `parseLatest("{bad")` returns null.
-- [ ] **Step 3: Run tests, confirm they fail** — `$env:ANDROID_HOME='V:\local\Android\Sdk'; java -cp gradle\wrapper\gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain testDebugUnitTest --console=plain` → compilation error / failures.
-- [ ] **Step 4: Implement** `Updater.kt` per the Interfaces block: `isNewer` numeric compare; `parseLatest` org.json with try/catch → null, asset pick = name startsWith "Kestrel-" && endsWith "-arm64.apk", fallback any name.endsWith(".apk"), else null; map to UpdateInfo (version without leading v).
-- [ ] **Step 5: Re-run tests → PASS.**
-- [ ] **Step 6: Commit** — `feat: updater core (version compare, release parsing)`.
+- [x] **Step 1: Add test deps** — in `dependencies {}`: `testImplementation 'junit:junit:4.13.2'` and `testImplementation 'org.json:json:20240303'`.
+- [x] **Step 2: Write failing tests** in `UpdaterTest.kt`: `isNewer("v1.1.2","1.1.1")` true; `isNewer("1.1.1","v1.1.1")` false; `isNewer("v1.10","1.9")` true; `isNewer("1.1.1","1.1.1.0")` false; `parseLatest` with a JSON sample (tag_name `v1.1.2`, body "notes", assets: `Kestrel-1.1.2-arm64.apk` 10 bytes + `README.md`) returns version "1.1.2", notes "notes", the APK url, 10; `parseLatest` with no `.apk` asset returns null; `parseLatest("{bad")` returns null.
+- [x] **Step 3: Run tests, confirm they fail** — `$env:ANDROID_HOME='V:\local\Android\Sdk'; java -cp gradle\wrapper\gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain testDebugUnitTest --console=plain` → compilation error / failures.
+- [x] **Step 4: Implement** `Updater.kt` per the Interfaces block: `isNewer` numeric compare; `parseLatest` org.json with try/catch → null, asset pick = name startsWith "Kestrel-" && endsWith "-arm64.apk", fallback any name.endsWith(".apk"), else null; map to UpdateInfo (version without leading v).
+- [x] **Step 5: Re-run tests → PASS.**
+- [x] **Step 6: Commit** — `feat: updater core (version compare, release parsing)`.
 
 ### Task 2: Fetch + download
 
@@ -50,9 +50,9 @@
 **Interfaces:**
 - Produces: `fun checkForUpdate(currentVersion: String): UpdateInfo?` (GET `https://api.github.com/repos/bellows-studio/kestrel/releases/latest`, header `User-Agent: Kestrel`, 10s timeouts, IOException/JSON errors → null, returns info only when `isNewer(info.version, currentVersion)`); `fun download(apk: File, url: String, onProgress: (Int) -> Unit): Boolean` (8 KB buffer, progress 0..100, deletes partial file on failure).
 
-- [ ] **Step 1: Implement both functions** in `Updater.kt`; `download` streams `HttpURLConnection.inputStream` to `apk.outputStream`, calls `onProgress(percent)` per chunk.
-- [ ] **Step 2: Compile check** — same gradle command → PASS.
-- [ ] **Step 3: Commit** — `feat: updater fetch and download`.
+- [x] **Step 1: Implement both functions** in `Updater.kt`; `download` streams `HttpURLConnection.inputStream` to `apk.outputStream`, calls `onProgress(percent)` per chunk.
+- [x] **Step 2: Compile check** — same gradle command → PASS.
+- [x] **Step 3: Commit** — `feat: updater fetch and download`.
 
 ### Task 3: Updates card in the UI
 
@@ -64,10 +64,10 @@
 - Consumes: Task 1/2 Updater API.
 - Produces IDs: `tvUpdateVersion`, `btnCheckUpdates`, `tvUpdateStatus`, `btnInstallUpdate`, `pbUpdate` (horizontal ProgressBar, initially gone).
 
-- [ ] **Step 1: Layout** — heading "Updates" (16sp bold white, marginTop 22dp), `tvUpdateVersion` (muted 13sp, "Current: <versionName>"), `btnCheckUpdates` (surface tint, "Check for updates"), `tvUpdateStatus` (muted, hidden), `pbUpdate` (hidden, horizontal, max 100), `btnInstallUpdate` (accent tint, "Download & install", hidden). Match existing style exactly.
-- [ ] **Step 2: Wire in MainActivity** — `onCreate`: set tvUpdateVersion from `packageManager.getPackageInfo(packageName,0).versionName`; auto-check if `SharedPreferences("updater")` `last_check` older than 24h (silent); btnCheckUpdates → `busy` guard, status "Checking…", background thread → `checkForUpdate`, save `last_check`, on main thread show "v<version> available" + notes (first 4 lines) + unpacked size from apkSizeBytes, show btnInstallUpdate, or "You're up to date" / "Couldn't check for updates".
-- [ ] **Step 3: Compile + run on phone** — build `Kestrel-1.1.1-debug.apk`, install, tap Check → either "up to date" (current lineage) or an update card (v1.1.1+ release once assets are correct).
-- [ ] **Step 4: Commit** — `feat: updates card in main screen`.
+- [x] **Step 1: Layout** — heading "Updates" (16sp bold white, marginTop 22dp), `tvUpdateVersion` (muted 13sp, "Current: <versionName>"), `btnCheckUpdates` (surface tint, "Check for updates"), `tvUpdateStatus` (muted, hidden), `pbUpdate` (hidden, horizontal, max 100), `btnInstallUpdate` (accent tint, "Download & install", hidden). Match existing style exactly.
+- [x] **Step 2: Wire in MainActivity** — `onCreate`: set tvUpdateVersion from `packageManager.getPackageInfo(packageName,0).versionName`; auto-check if `SharedPreferences("updater")` `last_check` older than 24h (silent); btnCheckUpdates → `busy` guard, status "Checking…", background thread → `checkForUpdate`, save `last_check`, on main thread show "v<version> available" + notes (first 4 lines) + unpacked size from apkSizeBytes, show btnInstallUpdate, or "You're up to date" / "Couldn't check for updates".
+- [x] **Step 3: Compile + run on phone** — build `Kestrel-1.1.1-debug.apk`, install, tap Check → either "up to date" (current lineage) or an update card (v1.1.1+ release once assets are correct).
+- [x] **Step 4: Commit** — `feat: updates card in main screen`.
 
 ### Task 4: Install handoff + permission + verification
 
