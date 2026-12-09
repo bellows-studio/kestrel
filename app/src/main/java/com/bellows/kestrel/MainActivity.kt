@@ -22,6 +22,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
@@ -44,6 +45,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGpu: Button
     private lateinit var btnServer: Button
     private lateinit var spFormat: Spinner
+    private lateinit var tvUpdateVersion: TextView
+    private lateinit var tvUpdateStatus: TextView
+    private lateinit var btnCheckUpdates: Button
+    private lateinit var btnInstallUpdate: Button
+    private lateinit var pbUpdate: android.widget.ProgressBar
+
+    private val updatePrefs by lazy { getSharedPreferences("updater", Context.MODE_PRIVATE) }
+    @Volatile
+    private var updateBusy = false
+    private var pendingUpdate: UpdateInfo? = null
 
     private val prefs by lazy { getSharedPreferences("kestrel", Context.MODE_PRIVATE) }
     private val ui = Handler(Looper.getMainLooper())
@@ -119,6 +130,17 @@ class MainActivity : AppCompatActivity() {
                 tryStart()
             }
         }
+
+        // ---------- updates card ----------
+        tvUpdateVersion = findViewById(R.id.tvUpdateVersion)
+        tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
+        btnCheckUpdates = findViewById(R.id.btnCheckUpdates)
+        btnInstallUpdate = findViewById(R.id.btnInstallUpdate)
+        pbUpdate = findViewById(R.id.pbUpdate)
+        tvUpdateVersion.text = "Current: v" + versionName()
+        btnCheckUpdates.setOnClickListener { checkUpdates(userInitiated = true) }
+        btnInstallUpdate.setOnClickListener { installUpdate() }
+        autoCheckUpdates()
     }
 
     override fun onResume() {
@@ -270,4 +292,107 @@ class MainActivity : AppCompatActivity() {
         else String.format("%d MB", bytes shr 20)
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+    // ---------- updates ----------
+
+    private fun versionName(): String = try {
+        @Suppress("DEPRECATION")
+        val p = packageManager.getPackageInfo(packageName, 0)
+        p.versionName ?: "?"
+    } catch (_: Exception) { "?" }
+
+    private fun autoCheckUpdates() {
+        val last = updatePrefs.getLong("last_check", 0L)
+        if (System.currentTimeMillis() - last > 24L * 60 * 60 * 1000) checkUpdates(userInitiated = false)
+    }
+
+    private fun checkUpdates(userInitiated: Boolean) {
+        if (updateBusy) return
+        updateBusy = true
+        if (userInitiated) {
+            tvUpdateStatus.text = "Checking for updates…"
+            tvUpdateStatus.visibility = View.VISIBLE
+            btnCheckUpdates.isEnabled = false
+        }
+        val current = versionName()
+        Thread {
+            val info = Updater.checkForUpdate(current)
+            updatePrefs.edit().putLong("last_check", System.currentTimeMillis()).apply()
+            ui.post {
+                updateBusy = false
+                btnCheckUpdates.isEnabled = true
+                if (info != null) {
+                    pendingUpdate = info
+                    val mb = if (info.apkSizeBytes > 0) " · %.1f MB".format(info.apkSizeBytes / 1_048_576.0) else ""
+                    val notes = info.notes.split("\n").map { it.trim() }.filter { it.isNotEmpty() }.take(3)
+                    tvUpdateStatus.text = "v" + info.version + " available" + mb +
+                        (if (notes.isEmpty()) "" else "\n" + notes.joinToString("\n"))
+                    tvUpdateStatus.visibility = View.VISIBLE
+                    btnInstallUpdate.visibility = View.VISIBLE
+                } else if (userInitiated) {
+                    tvUpdateStatus.text = "You're up to date (v" + current + ") — or couldn't reach GitHub"
+                    tvUpdateStatus.visibility = View.VISIBLE
+                    btnInstallUpdate.visibility = View.GONE
+                }
+            }
+        }.start()
+    }
+
+    private fun installUpdate() {
+        val info = pendingUpdate ?: return
+        if (updateBusy) return
+        updateBusy = true
+        btnInstallUpdate.isEnabled = false
+        btnCheckUpdates.isEnabled = false
+        try {
+            val dir = File(cacheDir, "updater").apply { mkdirs() }
+            val apk = File(dir, "Kestrel-" + info.version + ".apk")
+            pbUpdate.progress = 0
+            pbUpdate.visibility = View.VISIBLE
+            tvUpdateStatus.text = "Downloading…"
+            tvUpdateStatus.visibility = View.VISIBLE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                updateBusy = false
+                btnInstallUpdate.isEnabled = true
+                pbUpdate.visibility = View.GONE
+                Toast.makeText(this, "Allow Kestrel to install apps, then tap again", Toast.LENGTH_LONG).show()
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + packageName))
+                )
+                return
+            }
+            Thread {
+                val ok = Updater.download(apk, info.apkUrl) { percent -> ui.post { pbUpdate.progress = percent } }
+                ui.post {
+                    updateBusy = false
+                    btnInstallUpdate.isEnabled = true
+                    btnCheckUpdates.isEnabled = true
+                    pbUpdate.visibility = View.GONE
+                    if (ok && apk.length() > 0) {
+                        tvUpdateStatus.text = "Downloaded — opening the installer…"
+                        try {
+                            FileProvider.getUriForFile(this, packageName + ".fileprovider", apk)
+                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(
+                                    FileProvider.getUriForFile(this@MainActivity, packageName + ".fileprovider", apk),
+                                    "application/vnd.android.package-archive"
+                                )
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                        } catch (e: Exception) {
+                            tvUpdateStatus.text = "Couldn't open the installer: " + (e.message ?: "unknown error")
+                        }
+                    } else {
+                        tvUpdateStatus.text = "Download failed — check the connection and try again"
+                    }
+                }
+            }.start()
+        } catch (e: Exception) {
+            updateBusy = false
+            btnInstallUpdate.isEnabled = true
+            btnCheckUpdates.isEnabled = true
+            pbUpdate.visibility = View.GONE
+            tvUpdateStatus.text = "Couldn't start the download: " + (e.message ?: "unknown error")
+        }
+    }
 }

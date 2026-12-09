@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- downloaded update APKs live here -->
+    <cache-path name="update" path="updater/" />
+</paths>
