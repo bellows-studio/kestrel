@@ -1,0 +1,8 @@
+The GitHub workflow (native-build/build-native.yml) fills this folder automatically: it builds the
+.so files from native-build/src and copies them here before building the APK. Download the artifact
+"Kestrel-source-with-libs" to get the project back with the libs already inside.
+
+Expected files after a build:
+  libllama.so  libggml.so  libggml-base.so  libmtmd.so  libkestrel_jni.so
+  libggml-cpu-android_*.so   (several CPU variants; the best one for the phone is picked at start-up)
+  libkestrel_gpu.so          (Vulkan GPU backend, used only when "Force GPU inference" is ON)

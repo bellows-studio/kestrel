@@ -1,0 +1,2 @@
+-keep class com.darksh3ep.kestrel.LlamaBridge { *; }
+-keep class fi.iki.elonen.** { *; }

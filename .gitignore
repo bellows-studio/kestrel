@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+build/
+app/build/
+native-build/build/
+
+# Android Studio / IDE
+.idea/
+*.iml
+captures/
+local.properties
+
+# Kestrel tooling caches
+.cg/
+.superpowers/
+
+# Native libs are produced by the CI build (see native-build/build-native.yml)
+app/src/main/jniLibs/arm64-v8a/*.so
+
+# Logs / OS
+*.log
+.DS_Store
+Thumbs.db
