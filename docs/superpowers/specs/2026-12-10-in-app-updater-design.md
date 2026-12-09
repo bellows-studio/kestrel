@@ -43,7 +43,10 @@ shows what's new, downloads the APK, and hands it to Android's installer.
   ACTION_VIEW package-archive intent. Manifest: REQUEST_INSTALL_PACKAGES +
   FileProvider. If !canRequestPackageInstalls() → ACTION_MANAGE_UNKNOWN_APP_SOURCES
   settings screen, then retry.
-- Release hygiene: rename existing v1.1.1 asset to Kestrel-1.1.1-arm64.apk; document
+- Release pipeline (built 2026-12-10): .github/workflows/release.yml builds natives + signed
+  release APK in CI from secrets (KEYSTORE_BASE64/KEYSTORE_PASSWORD), uploads Kestrel-<ver>-arm64.apk
+  to the release. Local builds have no .so files (CI-only) and are never published. All published
+  APKs share one signing key so updates install over existing installs.
   the asset-naming rule in the release checklist (AGENTS.md).
 
 ## Left to the builder

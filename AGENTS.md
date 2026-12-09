@@ -16,3 +16,13 @@ Configured by `setup-matt-pocock-skills`; these conventions are binding for agen
 - `app/src/main/assets/web/index.html` — the entire web UI (single file, inline JS/CSS)
 - `native-build/` — JNI glue (`src/kestrel_jni.cpp`, CMake) and `build-native.yml` GitHub Actions workflow
 - `.so` binaries are NOT committed; the cloud workflow builds them (see `native-build/build-native.yml`)
+
+## Release checklist
+1. Bump versionName/versionCode in app/build.gradle, commit, tag vX.Y.Z, push.
+2. Actions -> "Release" -> Run workflow with the tag (llama_ref b9878 unless the native layer changed).
+   CI builds the .so files + SIGNED Kestrel-<version>-arm64.apk and uploads it to the release.
+3. NEVER upload locally-built APKs: local assembleDebug/assembleRelease have NO native libs
+   (jniLibs/*.so are produced by CI only; see app/src/main/jniLibs/arm64-v8a/PUT_SO_FILES_HERE.txt).
+4. Assets are always signed with the release keystore (secrets KEYSTORE_BASE64 / KEYSTORE_PASSWORD);
+   local copy: keystore/kestrel-release.jks (gitignored). Losing it = users can't update in place.
+5. Release assets must be named Kestrel-<version>-arm64.apk (the updater matches this pattern).
