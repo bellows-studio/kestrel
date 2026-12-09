@@ -517,7 +517,11 @@ JNIEXPORT jstring JNICALL JNI(visionExtract)(JNIEnv *env, jobject, jstring jMode
         mctx = mtmd_init_from_file(mmprojPath.c_str(), model, mparams);
         if (!mctx) throw std::runtime_error("Could not load the vision projector (mmproj). Is it the one made for this vision model?");
 
-        bmp = mtmd_helper_bitmap_init_from_file(mctx, imagePath.c_str());
+        // llama.cpp b9878: the helper returns a wrapper { bitmap, video_ctx } by value and
+        // takes a third 'placeholder' arg; placeholder=false makes a bad image an error
+        // instead of a silent stub bitmap.
+        auto wrapper = mtmd_helper_bitmap_init_from_file(mctx, imagePath.c_str(), /*placeholder=*/false);
+        bmp = wrapper.bitmap;
         if (!bmp) throw std::runtime_error("Could not read the image file");
 
         chunks = mtmd_input_chunks_init();
