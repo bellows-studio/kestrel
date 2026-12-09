@@ -15,6 +15,12 @@ add_subdirectory(${LLAMA_DIR} llama.cpp)
 
 # mtmd = llama.cpp's multimodal (vision) library. It lives in tools/, which the workflow
 # switches off, so add just that one folder if the main build did not already.
+# Standalone add_subdirectory(tools/mtmd) runs outside llama.cpp's tree, where
+# LLAMA_INSTALL_VERSION is undefined; mtmd's set_target_properties(VERSION ${LLAMA_INSTALL_VERSION})
+# then gets an odd argument count and configure fails. Define it.
+if(NOT DEFINED LLAMA_INSTALL_VERSION)
+  set(LLAMA_INSTALL_VERSION "0.0.0" CACHE STRING "fallback install version for standalone mtmd build" FORCE)
+endif()
 if(NOT TARGET mtmd)
   add_subdirectory(${LLAMA_DIR}/tools/mtmd mtmd)
 endif()
