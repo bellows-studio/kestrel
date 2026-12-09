@@ -271,7 +271,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:
           <button id="send" class="send" title="Send" aria-label="Send"></button>
         </div>
       </div>
-      <p class="hint">Kestrel runs on this device. Answers can be wrong, so check anything important.</p>
+      <p class="hint">Kestrel <span id="appver"></span>runs on this device. Answers can be wrong, so check anything important.</p>
     </div>
   </main>
 </div>
@@ -437,6 +437,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:
 
   async function loadChats() {
     try { chats = await api('/api/chats'); } catch (e) { chats = []; }
+    try { const st = await api('/api/status'); if (st && st.version) document.getElementById('appver').textContent = 'v' + st.version + ' '; } catch (e) {}
     renderList();
   }
 
