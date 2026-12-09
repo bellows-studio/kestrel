@@ -92,6 +92,7 @@ class KestrelServer(
                 .put("message", LlamaEngine.message)
                 .put("model", if (path != null) File(path).name else "")
                 .put("vision", visionReady())
+                .put("version", app.packageManager.getPackageInfo(app.packageName, 0).versionName)
         )
     }
 
