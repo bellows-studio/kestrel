@@ -1,8 +1,9 @@
-<img src=".github/assets/icon.png" width="72" height="72" align="right" alt="Kestrel app icon"/>
+<p align="center"><img src=".github/assets/icon.png" width="110" alt="Kestrel logo"/></p>
 
-# Kestrel
+<h1 align="center">Kestrel</h1>
 
-Local-first AI chat for Android. Everything runs **on your phone** — a GGUF model via [llama.cpp](https://github.com/ggml-org/llama.cpp) through a JNI bridge, a built-in web-UI server, and a long-term memory store. No cloud, no accounts, no telemetry.
+<p align="center">Local-first AI chat for Android.<br/>
+Everything runs <strong>on your phone</strong> — a GGUF model via <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> through a JNI bridge, a built-in web-UI server, and a long-term memory store. No cloud, no accounts, no telemetry.</p>
 
 ## Features
 
