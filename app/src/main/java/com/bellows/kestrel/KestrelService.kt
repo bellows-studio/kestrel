@@ -1,4 +1,4 @@
-package com.darksh3ep.kestrel
+package com.bellows.kestrel
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -25,7 +25,7 @@ class KestrelService : Service() {
 
     companion object {
         const val PORT = 8080
-        const val ACTION_STOP = "com.darksh3ep.kestrel.STOP"
+        const val ACTION_STOP = "com.bellows.kestrel.STOP"
         private const val CHANNEL = "kestrel_server"
         private const val NOTIF_ID = 1
 

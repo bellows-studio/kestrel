@@ -156,7 +156,7 @@ jobs:
             exit 1
           fi
           # every JNI function Kestrel needs must be exported
-          COUNT=$("$BIN/llvm-nm" -D --defined-only "$DEST/libkestrel_jni.so" | grep -c 'Java_com_darksh3ep_kestrel_LlamaBridge_')
+          COUNT=$("$BIN/llvm-nm" -D --defined-only "$DEST/libkestrel_jni.so" | grep -c 'Java_com_bellows_kestrel_LlamaBridge_')
           echo "JNI symbols exported: $COUNT (expected 14)"
           test "$COUNT" -eq 14
 

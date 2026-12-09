@@ -1,4 +1,4 @@
-package com.darksh3ep.kestrel
+package com.bellows.kestrel
 
 import android.content.Context
 import fi.iki.elonen.NanoHTTPD

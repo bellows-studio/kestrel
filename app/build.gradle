@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.darksh3ep.kestrel'
+    namespace 'com.bellows.kestrel'
     compileSdk 33
 
     defaultConfig {
-        applicationId "com.darksh3ep.kestrel"
+        applicationId "com.bellows.kestrel"
         minSdk 28
         targetSdk 33
         versionCode 1

@@ -34,7 +34,7 @@
 
 #define LOG_TAG "KestrelJNI"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
-#define JNI(name) Java_com_darksh3ep_kestrel_LlamaBridge_##name
+#define JNI(name) Java_com_bellows_kestrel_LlamaBridge_##name
 
 namespace {
 
