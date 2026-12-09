@@ -139,11 +139,10 @@ class MainActivity : AppCompatActivity() {
     private fun slotFile(slot: Slot): File? =
         prefs.getString(slot.prefKey, null)?.let { File(it) }?.takeIf { it.exists() }
 
-    /** Start logic: text model, vision model and vision projector are all required. The service reads the three paths. */
+    /** Start logic: only the text model is required; vision model + projector are optional (ADR-0002). The service reads the three paths. */
     private fun tryStart() {
-        val missing = Slot.values().filter { slotFile(it) == null }
-        if (missing.isNotEmpty()) {
-            toast("The server needs all three files. Still missing: ${missing.joinToString(", ") { it.title }}")
+        if (slotFile(Slot.TEXT) == null) {
+            toast("Import a text model first. (Vision model and projector are optional.)")
             return
         }
         if (Build.VERSION.SDK_INT >= 33 && !notifAsked &&
@@ -175,8 +174,8 @@ class MainActivity : AppCompatActivity() {
             return if (f != null) "${f.name}  (${mb(f.length())})" else empty
         }
         tvModel.text = importing ?: label(Slot.TEXT, "No model imported yet")
-        tvVision.text = label(Slot.VISION, "No vision model imported")
-        tvMmproj.text = label(Slot.MMPROJ, "No vision projector imported")
+        tvVision.text = label(Slot.VISION, "No vision model (optional)")
+        tvMmproj.text = label(Slot.MMPROJ, "No vision projector (optional)")
         val canImport = importing == null && !running
         btnImport.isEnabled = canImport
         btnImportVision.isEnabled = canImport

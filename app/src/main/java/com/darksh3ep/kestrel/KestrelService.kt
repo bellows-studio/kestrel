@@ -86,10 +86,11 @@ class KestrelService : Service() {
         val textPath = prefs.getString("model_path", null)
         val visionPath = prefs.getString("vision_path", null)
         val mmprojPath = prefs.getString("mmproj_path", null)
-        if (textPath != null && visionPath != null && mmprojPath != null) {
+        if (textPath != null) {
+            // Vision model and projector are optional (ADR-0002); null paths mean text-only.
             LlamaEngine.load(this, textPath, visionPath, mmprojPath, prefs.getBoolean("force_gpu", false))
         } else {
-            LlamaEngine.fail("Import all three files first: text model, vision model and vision projector.")
+            LlamaEngine.fail("Import a text model first. (Vision model and projector are optional.)")
         }
         return START_STICKY
     }

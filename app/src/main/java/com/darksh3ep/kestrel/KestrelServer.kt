@@ -91,7 +91,15 @@ class KestrelServer(
                 .put("state", LlamaEngine.state.name)
                 .put("message", LlamaEngine.message)
                 .put("model", if (path != null) File(path).name else "")
+                .put("vision", visionReady())
         )
+    }
+
+    /** True when a vision model and its projector are imported. Vision is optional (ADR-0002). */
+    private fun visionReady(): Boolean {
+        val v = prefs.getString("vision_path", null)
+        val p = prefs.getString("mmproj_path", null)
+        return v != null && p != null && File(v).exists() && File(p).exists()
     }
 
     private fun messages(idText: String): Response {
@@ -212,6 +220,10 @@ class KestrelServer(
         val hasText = req.text.isNotEmpty()
         if (!req.resume && !hasImage && !hasText) {
             return err(Status.BAD_REQUEST, "Send a message or attach an image.")
+        }
+        if (hasImage && !visionReady()) {
+            req.imagePath?.let { File(it).delete() }
+            return err(Status.BAD_REQUEST, "No vision model imported. Add a vision model + projector, then restart the server.")
         }
 
         val format = ChatFormat.from(prefs.getString("format", null))
