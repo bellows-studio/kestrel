@@ -24,7 +24,7 @@ import java.util.concurrent.Executors
  *   GET    /api/chats/{id}/messages
  *   DELETE /api/chats/{id}
  *   POST   /api/chat              multipart FormData (image?, message, visualize, chat_id,
- *                                 truncate_after) or JSON  ->  text/event-stream (SSE)
+ *                                 truncate_after) or JSON (message, image?, ...)  ->  SSE
  *   DELETE /api/facts             clear long-term memory
  */
 class KestrelServer(
@@ -185,9 +185,25 @@ class KestrelServer(
                 trunc = v.toLong()
             }
         }
+        // A JSON caller passes a server-local image path; multipart callers upload bytes.
+        val jsonImage = body.optString("image", "").trim().ifEmpty { null }
+        if (jsonImage != null && !File(jsonImage).isFile) {
+            throw BadRequest("Image file not found: $jsonImage")
+        }
         return ChatReq(
             text = body.optString("message", "").trim(),
-            imagePath = null,
+            imagePath = jsonImage?.let { p ->
+                // Same normalised-cache-copy flow as multipart: the caller's file is never
+                // touched, and the temp copy is deleted after the reply.
+                val dst = File(app.cacheDir, "upload_\${System.nanoTime()}.jpg")
+                try {
+                    ImageUtil.normalize(p, dst)
+                } catch (e: Exception) {
+                    dst.delete()
+                    throw BadRequest("Could not read that image: \${e.message}")
+                }
+                dst.absolutePath
+            },
             visualize = body.optBoolean("visualize", false),
             chatId = body.optLong("chat_id", -1L),
             truncateAfter = trunc,
