@@ -12,7 +12,9 @@ object ImageUtil {
 
     /**
      * Re-encodes any picture the browser sent (png/webp/heic/rotated phone photo...) as an upright,
-     * size-limited JPEG, which is what the native vision reader expects.
+     * 1024-px-capped JPEG. Full-size phone photos slice into dozens of vision patches:
+     * that both stalls the reader for minutes and can overflow the vision context (crash).
+     * 1024 px keeps the picture readable while staying fast.
      */
     fun normalize(path: String, dst: File) {
         val bmp = decode(path)
@@ -27,7 +29,7 @@ object ImageUtil {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
         var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2600) sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         val bmp = BitmapFactory.decodeFile(path, opts) ?: throw IOException("Could not read that image")
 
