@@ -1,4 +1,4 @@
-package com.darksh3ep.kestrel
+package com.bellows.kestrel
 
 import org.json.JSONObject
 import java.io.IOException
@@ -151,7 +151,7 @@ object Memory {
                 "what(?:'s| is| was)? the (?:capital|population|currency) of)\\s+(.+?)[?.! ]*$"
         )
         private val rWikiSkip = Regex(
-            "(?i)^(?:you|u|your|yours|me|i|we|they|this|that|it|he|she|there|kestrel|darksh3ep|my\\b.*|the user)$"
+            "(?i)^(?:you|u|your|yours|me|i|we|they|this|that|it|he|she|there|kestrel|bellows|my\\b.*|the user)$"
         )
         private val rRealtime = Regex(
             "(?i)\\b(?:news|headlines|latest|stock price|share price|bitcoin|exchange rate|scores?|" +

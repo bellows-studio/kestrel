@@ -12,7 +12,7 @@ Configured by `setup-matt-pocock-skills`; these conventions are binding for agen
 
 ## Project layout
 
-- `app/src/main/java/com/darksh3ep/kestrel/` — Kotlin sources (service, NanoHTTPD server, engine, web API)
+- `app/src/main/java/com/bellows/kestrel/` — Kotlin sources (service, NanoHTTPD server, engine, web API)
 - `app/src/main/assets/web/index.html` — the entire web UI (single file, inline JS/CSS)
 - `native-build/` — JNI glue (`src/kestrel_jni.cpp`, CMake) and `build-native.yml` GitHub Actions workflow
 - `.so` binaries are NOT committed; the cloud workflow builds them (see `native-build/build-native.yml`)

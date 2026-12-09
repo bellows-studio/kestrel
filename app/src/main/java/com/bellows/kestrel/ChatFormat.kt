@@ -1,4 +1,4 @@
-package com.darksh3ep.kestrel
+package com.bellows.kestrel
 
 /**
  * Chat templates. Pick the one that matches your GGUF model on the main screen.

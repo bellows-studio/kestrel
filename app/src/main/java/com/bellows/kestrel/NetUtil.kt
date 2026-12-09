@@ -1,4 +1,4 @@
-package com.darksh3ep.kestrel
+package com.bellows.kestrel
 
 import java.net.Inet4Address
 import java.net.NetworkInterface

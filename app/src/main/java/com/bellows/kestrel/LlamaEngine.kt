@@ -1,4 +1,4 @@
-package com.darksh3ep.kestrel
+package com.bellows.kestrel
 
 import android.content.Context
 import java.io.File
@@ -52,28 +52,32 @@ object LlamaEngine {
     private var mmprojPath: String? = null
 
     /**
-     * All three files are required: the Coder (text), the Vision model and its projector (mmproj).
+     * The Coder (text model) is required. The Vision model and its projector (mmproj) are
+     * optional (ADR-0002): pass null when they are not imported and vision simply stays off.
+     * A half-imported pair (one file present, the other missing) also runs text-only.
      * [useGpu] = "Force GPU inference": every layer on the Vulkan GPU instead of the CPU.
      */
     fun load(
         context: Context,
         textPath: String,
-        visionPath: String,
-        mmprojPath: String,
+        visionPath: String?,
+        mmprojPath: String?,
         useGpu: Boolean
     ) {
         if (state == State.LOADING || state == State.READY) return
-        val missing = listOf("text model" to textPath, "vision model" to visionPath, "vision projector" to mmprojPath)
-            .filter { !File(it.second).exists() }.map { it.first }
-        if (missing.isNotEmpty()) {
-            fail("Missing: ${missing.joinToString(", ")}. Import all three files.")
+        if (!File(textPath).exists()) {
+            fail("Missing: text model. Import a text model first.")
             return
         }
+        // Vision is optional: both files must exist, otherwise run text-only.
+        val vPath = visionPath?.takeIf { File(it).exists() }
+        val pPath = mmprojPath?.takeIf { File(it).exists() }
+        val visionOn = vPath != null && pPath != null
         state = State.LOADING
         message = "Loading model…"
         this.textPath = textPath
-        this.visionPath = visionPath
-        this.mmprojPath = mmprojPath
+        this.visionPath = if (visionOn) vPath else null
+        this.mmprojPath = if (visionOn) pPath else null
         threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 6)
         val dir = File(context.filesDir, "kv").also { it.mkdirs() }
         val libDir = context.applicationInfo.nativeLibraryDir
@@ -88,7 +92,7 @@ object LlamaEngine {
                     }
                     val where = LlamaBridge.backendInit(libDir, useGpu)
                     loadCoder()
-                    message = "Model ready · vision on · $where"
+                    message = "Model ready · vision ${if (visionOn) "on" else "off"} · $where"
                     state = State.READY
                 } catch (t: Throwable) {
                     release()

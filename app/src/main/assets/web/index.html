@@ -92,6 +92,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:
 #attach{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--border);
   border-radius:14px;padding:8px 10px;margin-bottom:8px;font-size:13px;color:var(--muted)}
 #attach[hidden]{display:none}
+#attachBtn[hidden]{display:none}
 #attach img{width:38px;height:38px;object-fit:cover;border-radius:8px}
 #attach span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #attach button{width:26px;height:26px;border-radius:7px;font-size:18px;line-height:1}
@@ -289,7 +290,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:
     list: $('#chatList'), msgs: $('#messages'), input: $('#input'), send: $('#send'),
     title: $('#chatTitle'), status: $('#status'), side: $('#sidebar'), scrim: $('#scrim'),
     attach: $('#attach'), file: $('#file'), welcome: $('#welcome'),
-    vizBtn: $('#vizBtn')
+    vizBtn: $('#vizBtn'), attachBtn: $('#attachBtn')
   };
   const ICON_SEND = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
   const ICON_STOP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
@@ -844,6 +845,9 @@ header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:
       el.status.className = 'status ' + (ok ? 'ok' : s.state === 'ERROR' ? 'err' : 'wait');
       el.status.textContent = ok ? (s.model || 'Ready') : s.message;
       el.status.title = s.message;
+      // Vision is optional: hide the paperclip when no vision model is imported (ADR-0002).
+      el.attachBtn.hidden = !s.vision;
+      if (!s.vision) clearAttach();
     } catch (e) {
       el.status.className = 'status err';
       el.status.textContent = 'Offline';

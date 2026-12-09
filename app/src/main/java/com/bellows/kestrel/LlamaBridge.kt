@@ -1,4 +1,4 @@
-package com.darksh3ep.kestrel
+package com.bellows.kestrel
 
 /**
  * Kotlin side of the JNI bridge. Only declarations live here – the native implementations

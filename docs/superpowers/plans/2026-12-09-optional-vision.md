@@ -1,6 +1,6 @@
 # Optional Vision (text-model-only operation) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Let Kestrel start and chat with only the text model imported; vision model + mmproj become optional extras, with a clean 400 error and a hidden attach button when they're absent.
 
@@ -37,7 +37,7 @@
 - Produces: `LlamaEngine.load(context: Context, textPath: String, visionPath: String?, mmprojPath: String?, useGpu: Boolean)` — vision params now nullable; `visionPath`/`mmprojPath` private fields become `String?` (already are).
 - Consumes: unchanged `LlamaBridge`, unchanged `extractText` guard (line 144) — keep as backstop.
 
-- [ ] **Step 1: Change `load()` signature and validation in `LlamaEngine.kt`**
+- [x] **Step 1: Change `load()` signature and validation in `LlamaEngine.kt`**
 
 KDoc: "All three files are required" → "Only the text model is required; the vision model and projector are optional (images need both)." Validation filters only non-null paths:
 
@@ -46,15 +46,15 @@ val missing = listOf("text model" to textPath, "vision model" to visionPath, "vi
     .filter { it.second != null && !File(it.second).exists() }.map { it.first }
 ```
 
-- [ ] **Step 2: Ready message reflects vision state (`LlamaEngine.kt:91`)**
+- [x] **Step 2: Ready message reflects vision state (`LlamaEngine.kt:91`)**
 
 `message = "Model ready · ${if (visionPath != null && mmprojPath != null) "vision on" else "vision off"} · $where"`
 
-- [ ] **Step 3: Relax the service gate in `KestrelService.kt:85-93`**
+- [x] **Step 3: Relax the service gate in `KestrelService.kt:85-93`**
 
 Load when `textPath != null` (vision/mmproj passed through as-is, may be null); else `LlamaEngine.fail("Import a text model first. (Vision model and projector are optional.)")`
 
-- [ ] **Step 4: Compile**
+- [x] **Step 4: Compile**
 
 Run: `gradlew :app:compileDebugKotlin` (add `--no-daemon` if the daemon misbehaves; if no Android SDK on this machine, note it and rely on Task 5's cloud-build check)
 Expected: BUILD SUCCESSFUL
@@ -68,15 +68,15 @@ Expected: BUILD SUCCESSFUL
 - Consumes: `Slot` enum unchanged; `slotFile(slot)` unchanged.
 - Produces: start gate now checks only `Slot.TEXT`.
 
-- [ ] **Step 1: `tryStart()` requires only the text model**
+- [x] **Step 1: `tryStart()` requires only the text model**
 
 Replace the `missing` list/filter block with: `if (slotFile(Slot.TEXT) == null) { toast("Import a text model first. (Vision model and projector are optional.)"); return }`
 
-- [ ] **Step 2: Optional labels in `refresh()`**
+- [x] **Step 2: Optional labels in `refresh()`**
 
 `tvVision` empty label → "No vision model (optional)"; `tvMmproj` empty label → "No vision projector (optional)". Button enable/disable logic untouched.
 
-- [ ] **Step 3: Compile**
+- [x] **Step 3: Compile**
 
 Run: `gradlew :app:compileDebugKotlin`
 Expected: BUILD SUCCESSFUL
@@ -90,7 +90,7 @@ Expected: BUILD SUCCESSFUL
 - Consumes: `prefs` (already a field), `Status.BAD_REQUEST`, `err(...)`.
 - Produces: `/api/status` JSON gains `"vision": Boolean`; `POST /api/chat` with `imagePath != null` and no vision → 400 `"No vision model imported. Add a vision model + projector, then restart the server."`
 
-- [ ] **Step 1: Add a private `visionReady()` helper to `KestrelServer`**
+- [x] **Step 1: Add a private `visionReady()` helper to `KestrelServer`**
 
 ```kotlin
 /** Vision needs both files present; a stale pref pointing at a deleted file counts as absent. */
@@ -101,11 +101,11 @@ private fun visionReady(): Boolean {
 }
 ```
 
-- [ ] **Step 2: Expose it in `status()`** — `.put("vision", visionReady())` on the JSONObject.
+- [x] **Step 2: Expose it in `status()`** — `.put("vision", visionReady())` on the JSONObject.
 
-- [ ] **Step 3: Guard in `chat()`** right after the existing `if (!req.resume && !hasImage && !hasText)` 400: `if (hasImage && !visionReady()) return err(Status.BAD_REQUEST, "No vision model imported. Add a vision model + projector, then restart the server.")`
+- [x] **Step 3: Guard in `chat()`** right after the existing `if (!req.resume && !hasImage && !hasText)` 400: `if (hasImage && !visionReady()) return err(Status.BAD_REQUEST, "No vision model imported. Add a vision model + projector, then restart the server.")`
 
-- [ ] **Step 4: Compile**
+- [x] **Step 4: Compile**
 
 Run: `gradlew :app:compileDebugKotlin`
 Expected: BUILD SUCCESSFUL
@@ -119,9 +119,9 @@ Expected: BUILD SUCCESSFUL
 - Consumes: `/api/status` `s.vision` (Task 3).
 - Produces: `el.attachBtn`; attach button hidden whenever `s.vision` is false; staged image cleared if vision is off.
 
-- [ ] **Step 1: Add `attachBtn: $('#attachBtn'),` to the `el` map (line 291)**
+- [x] **Step 1: Add `attachBtn: $('#attachBtn'),` to the `el` map (line 291)**
 
-- [ ] **Step 2: In `poll()`'s try block, after the status line:**
+- [x] **Step 2: In `poll()`'s try block, after the status line:**
 
 ```js
 el.attachBtn.hidden = !s.vision;
@@ -132,8 +132,8 @@ if (!s.vision) clearAttach();
 
 ### Task 5: Verify
 
-- [ ] **Step 1: Full compile** — `gradlew :app:assembleDebug` (if an Android SDK is present locally; otherwise note that verification happens in the GitHub Actions cloud build).
-- [ ] **Step 2: Scenario checklist** (manual, on device or by code walk):
+- [x] **Step 1: Full compile** — `gradlew :app:assembleDebug` (if an Android SDK is present locally; otherwise note that verification happens in the GitHub Actions cloud build).
+- [x] **Step 2: Scenario checklist** (manual, on device or by code walk):
   - Text-only: import one GGUF → Start server → READY, message contains "vision off"; `/api/status` has `"vision": false`; web UI shows no 📎.
   - `curl -F image=@x.jpg -F message=hi` → 400 with the exact message.
   - With all three files: READY says "vision on"; attach → OCR flow unchanged; `"vision": true`.
