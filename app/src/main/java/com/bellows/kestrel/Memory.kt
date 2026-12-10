@@ -133,7 +133,7 @@ object Memory {
     // =====================================================================================
     //  Live tools
     // =====================================================================================
-    private object Live {
+    internal object Live {
 
         private val rTime = Regex(
             "(?i)\\b(?:what(?:'s| is) the (?:time|date|day)|what time is it|what time now|current (?:time|date)|" +
@@ -157,6 +157,32 @@ object Memory {
             "(?i)\\b(?:news|headlines|latest|stock price|share price|bitcoin|exchange rate|scores?|" +
                 "who won|trending|breaking|current (?:president|prime minister|ceo|champion)|price of)\\b"
         )
+
+        // ---------- GitHub links ----------
+
+        internal class GithubLink(
+            val owner: String,
+            val repo: String,
+            val branch: String?,
+            val path: String?,
+        )
+
+        private val rGithubLink = Regex(
+            "(?i)(?:https?://)?(?<![\\w.])(?:www\\.)?github\\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)" +
+                "(?:/(?:blob|raw|tree)/([^/\\s]+)/([^\\s)]+))?"
+        )
+
+        private val rTrailingPunct = Regex("[.,;:!?)\\]]+$")
+
+        internal fun githubLinkParse(t: String): GithubLink? {
+            val m = rGithubLink.find(t) ?: return null
+            val owner = rTrailingPunct.replace(m.groupValues[1], "").removeSuffix(".git")
+            val repo = rTrailingPunct.replace(m.groupValues[2], "").removeSuffix(".git")
+            if (owner.isEmpty() || repo.isEmpty()) return null
+            val branch = m.groupValues[3].ifEmpty { null }
+            val path = m.groupValues[4].ifEmpty { null }
+            return GithubLink(owner, repo, branch, path)
+        }
 
         private val rTail = Regex(
             "(?i)\\s+(?:today|tomorrow|tonight|now|right now|at the moment|currently|please|this week|" +
@@ -188,7 +214,11 @@ object Memory {
                 out.add("Internet check just now: " + if (isOnline()) "ONLINE." else "OFFLINE (no internet).")
             }
 
-            if (rWeather.containsMatchIn(t)) {
+            val gh = githubLinkParse(t)
+            if (gh != null) {
+                out.add(github(gh))
+                handled = true
+            } else if (rWeather.containsMatchIn(t)) {
                 out.add(weather(t, facts))
                 handled = true
             } else {
@@ -225,13 +255,13 @@ object Memory {
                 false
             }
 
-        private fun httpGet(url: String): String {
+        private fun httpGet(url: String, accept: String = "application/json"): String {
             val c = URL(url).openConnection() as HttpURLConnection
             try {
                 c.connectTimeout = 3500
                 c.readTimeout = 4500
                 c.setRequestProperty("User-Agent", "Kestrel/1.0 (Android; local assistant)")
-                c.setRequestProperty("Accept", "application/json")
+                c.setRequestProperty("Accept", accept)
                 if (c.responseCode !in 200..299) throw IOException("HTTP " + c.responseCode)
                 return c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             } finally {
@@ -384,6 +414,59 @@ object Memory {
                 }
             } catch (e: Exception) {
                 "The lookup for \"$topic\" failed (network or service problem). Say you couldn't look it up. Do not guess."
+            }
+        }
+
+        // ---------- GitHub (public repos, no auth) ----------
+
+        internal fun github(link: GithubLink): String {
+            val repoUrl = "github.com/${link.owner}/${link.repo}"
+            if (!isOnline()) {
+                return "The user shared a GitHub link ($repoUrl) but the phone is OFFLINE. Say you can't look it " +
+                    "up without internet. Do not guess."
+            }
+            return try {
+                val j = JSONObject(httpGet("https://api.github.com/repos/${link.owner}/${link.repo}"))
+                val desc = j.optString("description", "").trim()
+                val lang = j.optString("language", "").trim()
+                val stars = j.optInt("stargazers_count", -1)
+                val head = buildString {
+                    append("GitHub repo ").append(link.owner).append('/').append(link.repo)
+                    if (desc.isNotEmpty()) append(" - ").append(desc)
+                    if (lang.isNotEmpty()) append(" / language ").append(lang)
+                    if (stars >= 0) append(" / ").append(stars).append(" stars")
+                }
+                val body: String = if (link.branch != null && link.path != null) {
+                    val file = httpGet(
+                        "https://raw.githubusercontent.com/${link.owner}/${link.repo}/${link.branch}/${link.path}"
+                    )
+                    if (file.length > 1500) file.take(1500) + "\n[file truncated]" else file
+                } else {
+                    try {
+                        val readme = httpGet(
+                            "https://api.github.com/repos/${link.owner}/${link.repo}/readme",
+                            "application/vnd.github.raw"
+                        )
+                        if (readme.isBlank()) "(this repository has no README)"
+                        else if (readme.length > 1500) readme.take(1500) + "\n[README truncated]" else readme
+                    } catch (e: Exception) {
+                        "(no README could be fetched for this repository)"
+                    }
+                }
+                head + ". LIVE CONTENT:\n" + body
+            } catch (e: Exception) {
+                val msg = e.message ?: ""
+                when {
+                    msg.contains("404") ->
+                        "The GitHub repo or file at $repoUrl was not found (it may be private, renamed or " +
+                            "deleted). Say you couldn't access it. Do not guess."
+                    msg.contains("403") ->
+                        "GitHub is temporarily rate-limiting this connection, so the link could not be fetched. " +
+                            "Tell the user and suggest trying again later. Do not guess."
+                    else ->
+                        "The GitHub lookup for $repoUrl failed (network or service problem). Say you couldn't " +
+                            "look it up. Do not guess."
+                }
             }
         }
     }
